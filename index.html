@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>抽签小程序</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 40px;
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        
+        .status {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 30px;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .draw-btn {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 30px;
+        }
+        
+        .draw-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 172, 254, 0.4);
+        }
+        
+        .draw-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .reset-btn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-left: 15px;
+        }
+        
+        .reset-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
+        }
+        
+        .result {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        
+        .result h2 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .drawn-lots {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .lot {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            margin: 5px;
+        }
+        
+        .lot.drawn {
+            background: #4facfe;
+            color: white;
+        }
+        
+        .lot.remaining {
+            background: #f0f0f0;
+            color: #999;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        
+        .pulse {
+            animation: pulse 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>抽签小程序</h1>
+        <div class="status" id="status">点击开始抽签</div>
+        <button class="draw-btn" id="drawBtn" onclick="drawLot()">开始抽签</button>
+        <button class="reset-btn" id="resetBtn" onclick="resetLot()">重置抽签</button>
+        <div class="result">
+            <h2>已抽中的签</h2>
+            <div class="drawn-lots" id="drawnLots"></div>
+        </div>
+        <div class="result">
+            <h2>剩余的签</h2>
+            <div class="drawn-lots" id="remainingLots"></div>
+        </div>
+    </div>
+    
+    <script>
+        const STORAGE_KEY = 'drawWithFive_lots';
+        let availableLots = [1, 2, 3, 4, 5];
+        let drawnLots = [];
+        
+        function loadFromStorage() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                const data = JSON.parse(saved);
+                availableLots = data.availableLots;
+                drawnLots = data.drawnLots;
+            }
+        }
+        
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                availableLots: availableLots,
+                drawnLots: drawnLots
+            }));
+        }
+        
+        function initialize() {
+            loadFromStorage();
+            if (availableLots.length === 0) {
+                document.getElementById('status').textContent = '所有签已抽完！';
+                document.getElementById('drawBtn').disabled = true;
+            } else {
+                const remaining = availableLots.length;
+                document.getElementById('status').textContent = `还有 ${remaining} 个签待抽`;
+            }
+            updateUI();
+        }
+        
+        function resetLot() {
+            availableLots = [1, 2, 3, 4, 5];
+            drawnLots = [];
+            localStorage.removeItem(STORAGE_KEY);
+            document.getElementById('status').textContent = '已重置，请开始抽签';
+            document.getElementById('drawBtn').disabled = false;
+            updateUI();
+        }
+        
+        function drawLot() {
+            if (availableLots.length === 0) {
+                document.getElementById('status').textContent = '所有签已抽完！';
+                document.getElementById('drawBtn').disabled = true;
+                return;
+            }
+            
+            const randomIndex = Math.floor(Math.random() * availableLots.length);
+            const drawnLot = availableLots[randomIndex];
+            
+            availableLots.splice(randomIndex, 1);
+            drawnLots.push(drawnLot);
+            
+            saveToStorage();
+            
+            const statusElement = document.getElementById('status');
+            statusElement.textContent = `抽到了 ${drawnLot} 号签！`;
+            statusElement.classList.add('pulse');
+            setTimeout(() => {
+                statusElement.classList.remove('pulse');
+            }, 500);
+            
+            updateUI();
+            
+            if (availableLots.length === 0) {
+                document.getElementById('drawBtn').disabled = true;
+                setTimeout(() => {
+                    document.getElementById('status').textContent = '所有签已抽完！';
+                }, 1000);
+            } else {
+                setTimeout(() => {
+                    document.getElementById('status').textContent = `还有 ${availableLots.length} 个签待抽`;
+                }, 1000);
+            }
+        }
+        
+        function updateUI() {
+            const drawnLotsElement = document.getElementById('drawnLots');
+            drawnLotsElement.innerHTML = '';
+            
+            for (let i = 1; i <= 5; i++) {
+                const lotElement = document.createElement('div');
+                lotElement.className = 'lot';
+                if (drawnLots.includes(i)) {
+                    lotElement.classList.add('drawn');
+                } else {
+                    lotElement.classList.add('remaining');
+                }
+                lotElement.textContent = i;
+                drawnLotsElement.appendChild(lotElement);
+            }
+            
+            const remainingLotsElement = document.getElementById('remainingLots');
+            remainingLotsElement.innerHTML = '';
+            
+            availableLots.sort((a, b) => a - b).forEach(lot => {
+                const lotElement = document.createElement('div');
+                lotElement.className = 'lot remaining';
+                lotElement.textContent = lot;
+                remainingLotsElement.appendChild(lotElement);
+            });
+        }
+        
+        initialize();
+    </script>
+</body>
+</html>
